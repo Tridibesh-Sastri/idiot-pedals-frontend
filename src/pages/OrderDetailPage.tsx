@@ -316,50 +316,45 @@ export const OrderDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Order / Pre-Booking Progress Timeline */}
-        <div className="bg-white border border-[#F0D3B8] rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 backdrop-blur-xl">
+        {/* Order / Pre-Booking Status Message (no fake live stepper) */}
+        <div className="bg-white border border-[#F0D3B8] rounded-3xl p-6 sm:p-8 shadow-xl space-y-4 backdrop-blur-xl">
           <h2 className="text-xl font-editorial font-bold uppercase tracking-tight text-[#2A1A12] pb-3 border-b border-[#F0D3B8]">
-            {order.orderType === "preorder" ? "Pre-Booking Status" : "Order Progress"}
+            {order.orderType === "preorder" ? "Pre-Booking Status" : "Order Status"}
           </h2>
 
-          <div className="space-y-8 relative pl-6 border-l-2 border-[#F0D3B8] my-4 ml-3">
-            {order.timeline.map((step, idx) => {
-              const isCurrent = step.current;
-
-              return (
-                <div key={idx} className="relative group">
-                  {/* Indicator Dot */}
-                  <div
-                    className={`absolute -left-[31px] top-0 w-4 h-4 rounded-full border-2 transition-all ${
-                      isCurrent
-                        ? "bg-[#FF5E1E] border-white shadow-[0_0_12px_#FF5E1E]"
-                        : step.completed
-                          ? "bg-emerald-500 border-emerald-300"
-                          : "bg-[#FFF1E6] border-[#E4C3A5]"
-                    }`}
-                  />
-
-                  <div className="space-y-1">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                      <div className="text-sm font-bold text-[#2A1A12] flex items-center gap-2 font-mono-tech">
-                        <span>{step.title}</span>
-                        {isCurrent && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#FF5E1E]/20 border border-[#FF5E1E]/40 text-[10px] text-[#FF5E1E] font-bold uppercase">
-                            Current Stage
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs font-mono-tech text-[#8A6A54]">
-                        {step.timestamp}
-                      </div>
-                    </div>
-                    <p className="text-xs text-[#8A6A54] leading-relaxed font-light">
-                      {step.description}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#FFF8F1] border border-[#F0D3B8] text-xs sm:text-sm font-mono-tech text-[#2A1A12] leading-relaxed">
+            {order.status === "cancelled" ||
+            order.status === "returned" ||
+            order.status === "refunded" ? (
+              <span>
+                {order.status === "cancelled"
+                  ? "This order has been cancelled."
+                  : order.status === "returned"
+                    ? "This order has been returned."
+                    : "This order has been refunded."}
+              </span>
+            ) : paymentPending ? (
+              <span>
+                {order.orderType === "preorder"
+                  ? "Your pre-booking is created and awaiting payment confirmation."
+                  : "Your order is created and awaiting payment confirmation."}
+              </span>
+            ) : order.orderType === "preorder" ? (
+              <span>
+                Your pre-booking is confirmed and paid in full. Your spot in the next batch is
+                reserved
+                {order.preorderEstimate
+                  ? ` (estimated dispatch: ${order.preorderEstimate})`
+                  : ""}
+                . We will contact you directly with dispatch details when your pre-booked item is
+                ready.
+              </span>
+            ) : (
+              <span>
+                Your order is confirmed and paid. Our team is preparing your pedal at the workbench
+                and will contact you with dispatch details once it ships.
+              </span>
+            )}
           </div>
         </div>
 
