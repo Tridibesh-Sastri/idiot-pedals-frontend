@@ -5,7 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { getProductById } from '../services/productService';
 import { toCartItem } from '../lib/normalize';
-import { PREORDER_POLICY_TEXT } from '../lib/preorder';
+import { PREORDER_MAX_QUANTITY, PREORDER_POLICY_TEXT } from '../lib/preorder';
 import { isSafeUrl } from '../lib/security';
 import { optimizeImageKitUrl } from '../lib/media';
 import { ErrorState, LoadingState } from '../components/common/AsyncState';
@@ -28,7 +28,6 @@ import type { Product } from '../types';
  */
 
 const MAX_QUANTITY = 10;
-const PREORDER_MAX_QUANTITY = 5;
 
 const formatSpecValue = (value: unknown): string => {
   if (value === null || value === undefined) return '';

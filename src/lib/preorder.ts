@@ -9,8 +9,71 @@ export const PREORDER_POLICY_TEXT =
 export const PREORDER_MIXED_CART_TOAST =
   'Pre-book items must be checked out separately. Remove the other items first.';
 
+export const STANDARD_MAX_QUANTITY = 10;
+export const PREORDER_MAX_QUANTITY = 5;
+
 export function getItemFulfillmentType(item: Pick<CartItem, 'fulfillmentType'>): FulfillmentType {
   return item.fulfillmentType === 'preorder' ? 'preorder' : 'standard';
+}
+
+export function maxQuantityForItem(
+  item: Pick<CartItem, 'fulfillmentType'>,
+  availableStock?: number
+): number {
+  if (getItemFulfillmentType(item) === 'preorder') {
+    return PREORDER_MAX_QUANTITY;
+  }
+  if (typeof availableStock === 'number' && Number.isFinite(availableStock)) {
+    return Math.max(1, Math.min(STANDARD_MAX_QUANTITY, Math.trunc(availableStock)));
+  }
+  return STANDARD_MAX_QUANTITY;
+}
+
+export function clampItemQuantity(
+  value: unknown,
+  item: Pick<CartItem, 'fulfillmentType'>,
+  availableStock?: number
+): number {
+  const maxQty = maxQuantityForItem(item, availableStock);
+  const parsed = Math.trunc(Number(value));
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.max(1, Math.min(maxQty, parsed));
+}
+
+export function sanitizeStoredCartItem(value: unknown): CartItem | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+
+  const id = typeof record.id === 'string' ? record.id : '';
+  const name = typeof record.name === 'string' ? record.name : '';
+  const price = Number(record.price);
+
+  if (!id || !name || !Number.isFinite(price) || price < 0) return null;
+
+  const fulfillmentType: FulfillmentType =
+    record.fulfillmentType === 'preorder' ? 'preorder' : 'standard';
+  const preorderEstimate =
+    fulfillmentType === 'preorder' &&
+    typeof record.preorderEstimate === 'string' &&
+    record.preorderEstimate.trim()
+      ? record.preorderEstimate.trim()
+      : undefined;
+
+  return {
+    id,
+    name,
+    subtitle: typeof record.subtitle === 'string' ? record.subtitle : '',
+    price,
+    quantity: clampItemQuantity(record.quantity, { fulfillmentType }),
+    image: typeof record.image === 'string' ? record.image : '',
+    slug: typeof record.slug === 'string' ? record.slug : undefined,
+    currency: typeof record.currency === 'string' ? record.currency : 'INR',
+    availableStock: Number.isFinite(Number(record.availableStock))
+      ? Number(record.availableStock)
+      : undefined,
+    fulfillmentType,
+    preorderEstimate,
+  };
 }
 
 /**

@@ -8,7 +8,13 @@ import React, {
 import { CartItem } from "../types";
 import { STORAGE_KEYS } from "../services/apiConfig";
 import { secureStorage } from "../lib/security";
-import { canAddToCart, PREORDER_MIXED_CART_TOAST } from "../lib/preorder";
+import {
+  canAddToCart,
+  clampItemQuantity,
+  maxQuantityForItem,
+  PREORDER_MIXED_CART_TOAST,
+  sanitizeStoredCartItem,
+} from "../lib/preorder";
 import { useToast } from "./ToastContext";
 
 interface CartContextType {
@@ -28,51 +34,6 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const MAX_QUANTITY = 10;
-
-const clampQuantity = (value: unknown): number => {
-  const parsed = Math.trunc(Number(value));
-  if (!Number.isFinite(parsed)) return 1;
-  return Math.max(1, Math.min(MAX_QUANTITY, parsed));
-};
-
-/**
- * Validates a persisted cart line. Prices here are DISPLAY ONLY — the server
- * recalculates every total from its own catalogue at order time. We only keep
- * lines whose shape is sane so hand-edited storage can't crash the UI.
- */
-const sanitizeStoredItem = (value: unknown): CartItem | null => {
-  if (!value || typeof value !== "object") return null;
-  const record = value as Record<string, unknown>;
-
-  const id = typeof record.id === "string" ? record.id : "";
-  const name = typeof record.name === "string" ? record.name : "";
-  const price = Number(record.price);
-
-  if (!id || !name || !Number.isFinite(price) || price < 0) return null;
-
-  return {
-    id,
-    name,
-    subtitle: typeof record.subtitle === "string" ? record.subtitle : "",
-    price,
-    quantity: clampQuantity(record.quantity),
-    image: typeof record.image === "string" ? record.image : "",
-    slug: typeof record.slug === "string" ? record.slug : undefined,
-    currency: typeof record.currency === "string" ? record.currency : "INR",
-    availableStock: Number.isFinite(Number(record.availableStock))
-      ? Number(record.availableStock)
-      : undefined,
-    fulfillmentType: record.fulfillmentType === "preorder" ? "preorder" : "standard",
-    preorderEstimate:
-      record.fulfillmentType === "preorder" &&
-      typeof record.preorderEstimate === "string" &&
-      record.preorderEstimate.trim()
-        ? record.preorderEstimate.trim()
-        : undefined,
-  };
-};
-
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -81,7 +42,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
     const raw = secureStorage.get<unknown>(STORAGE_KEYS.CART, []);
     if (!Array.isArray(raw)) return [];
     return raw
-      .map(sanitizeStoredItem)
+      .map(sanitizeStoredCartItem)
       .filter((item): item is CartItem => item !== null);
   });
 
@@ -100,8 +61,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
         return false;
       }
 
-      const maxQty = item.fulfillmentType === "preorder" ? 5 : MAX_QUANTITY;
-      const safeQty = Math.min(maxQty, clampQuantity(quantity));
+      const maxQty = maxQuantityForItem(item);
+      const safeQty = clampItemQuantity(quantity, item);
 
       setItems((prev) => {
         if (!canAddToCart(prev, item)) return prev;
@@ -144,10 +105,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
         removeItem(id);
         return;
       }
-      const safeQty = clampQuantity(quantity);
       setItems((prev) =>
         prev.map((entry) =>
-          entry.id === id ? { ...entry, quantity: safeQty } : entry,
+          entry.id === id
+            ? { ...entry, quantity: clampItemQuantity(quantity, entry) }
+            : entry,
         ),
       );
     },
@@ -168,8 +130,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
         return false;
       }
 
-      const maxQty = item.fulfillmentType === "preorder" ? 5 : MAX_QUANTITY;
-      const safeQty = Math.min(maxQty, clampQuantity(item.quantity));
+      const safeQty = clampItemQuantity(item.quantity, item);
 
       setItems((prev) => {
         if (!canAddToCart(prev, item)) return prev;
@@ -193,13 +154,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
   const clearCart = useCallback(() => setItems([]), []);
 
   const subtotal = items.reduce(
-    (sum, item) => sum + item.price * clampQuantity(item.quantity),
+    (sum, item) => sum + item.price * clampItemQuantity(item.quantity, item),
     0,
   );
   const shippingFee = 0;
   const total = subtotal + shippingFee;
   const totalQuantity = items.reduce(
-    (sum, item) => sum + clampQuantity(item.quantity),
+    (sum, item) => sum + clampItemQuantity(item.quantity, item),
     0,
   );
 

@@ -5,9 +5,12 @@ import { normalizeOrder, normalizeProduct, toCartItem } from '../src/lib/normali
 import {
   canAddToCart,
   canSubmitCheckout,
+  clampItemQuantity,
+  maxQuantityForItem,
   PREORDER_MIXED_CART_TOAST,
   PREORDER_POLICY_TEXT,
   reconcileCartItems,
+  sanitizeStoredCartItem,
 } from '../src/lib/preorder.ts';
 
 test('PREORDER_POLICY_TEXT matches exact required copy', () => {
@@ -173,4 +176,63 @@ test('describeApiError maps preorder error codes to clear messages', () => {
     describeApiError(new ApiError('validation', 'Prepayment required', 400, [], 'PREORDER_REQUIRES_PREPAYMENT')),
     'Pre-bookings require online payment via Razorpay.'
   );
+});
+
+test('clampItemQuantity and maxQuantityForItem enforce cap of 5 for preorder and 10 for standard', () => {
+  const preorder = { fulfillmentType: 'preorder' as const };
+  const standard = { fulfillmentType: 'standard' as const };
+
+  assert.equal(maxQuantityForItem(preorder), 5);
+  assert.equal(clampItemQuantity(99, preorder), 5);
+  assert.equal(clampItemQuantity(0, preorder), 1);
+  assert.equal(clampItemQuantity(3, preorder), 3);
+
+  assert.equal(maxQuantityForItem(standard), 10);
+  assert.equal(clampItemQuantity(99, standard), 10);
+  assert.equal(maxQuantityForItem(standard, 3), 3);
+});
+
+test('Buy Now preorder flow preserves preorder metadata, enforces mixing guard, and requires consent', () => {
+  const preorderProduct = normalizeProduct({
+    _id: '507f1f77bcf86cd799439011',
+    name: 'Distortion ONE',
+    price: 2499,
+    status: 'out_of_stock',
+    preorderAvailable: true,
+    preorderEstimate: '2 weeks',
+  })!;
+  const cartLine = toCartItem(preorderProduct, 2);
+  assert.equal(cartLine.fulfillmentType, 'preorder');
+  assert.equal(cartLine.preorderEstimate, '2 weeks');
+
+  const existingStandard = { id: 'p2', name: 'Other', subtitle: '', price: 1000, quantity: 1, image: '', fulfillmentType: 'standard' as const };
+  assert.equal(canAddToCart([existingStandard], cartLine), false);
+  assert.equal(canAddToCart([], cartLine), true);
+  assert.equal(canSubmitCheckout(cartLine.fulfillmentType === 'preorder', false, false), false);
+  assert.equal(canSubmitCheckout(cartLine.fulfillmentType === 'preorder', true, false), true);
+});
+
+test('backward compat: sanitizeStoredCartItem defaults legacy items without fulfillmentType to standard', () => {
+  const legacy = sanitizeStoredCartItem({
+    id: '507f1f77bcf86cd799439011',
+    name: 'Distortion ONE',
+    price: 2499,
+    quantity: 2,
+  });
+  assert.ok(legacy);
+  assert.equal(legacy.fulfillmentType, 'standard');
+  assert.equal(legacy.preorderEstimate, undefined);
+  assert.equal(legacy.quantity, 2);
+
+  const storedPreorderOverCap = sanitizeStoredCartItem({
+    id: '507f1f77bcf86cd799439011',
+    name: 'Distortion ONE',
+    price: 2499,
+    quantity: 8,
+    fulfillmentType: 'preorder',
+    preorderEstimate: '3 weeks',
+  });
+  assert.ok(storedPreorderOverCap);
+  assert.equal(storedPreorderOverCap.fulfillmentType, 'preorder');
+  assert.equal(storedPreorderOverCap.quantity, 5);
 });

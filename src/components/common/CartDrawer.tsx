@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Plus, Minus, ArrowRight } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { maxQuantityForItem } from '../../lib/preorder';
 import { IdiotPedalsLogo } from './IdiotPedalsLogo';
 
 export const CartDrawer: React.FC = () => {
@@ -183,8 +184,14 @@ export const CartDrawer: React.FC = () => {
                           </button>
                           <span className="px-2.5 text-xs font-mono-tech font-bold text-[#2A1A12]">{item.quantity}</span>
                           <button
-                            onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                            className="p-1.5 text-[#8A6A54] hover:text-[#FF5E1E] transition-colors cursor-pointer"
+                            onClick={() =>
+                              updateQuantity(
+                                item.id,
+                                Math.min(maxQuantityForItem(item), item.quantity + 1)
+                              )
+                            }
+                            disabled={item.quantity >= maxQuantityForItem(item)}
+                            className="p-1.5 text-[#8A6A54] hover:text-[#FF5E1E] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             aria-label="Increase quantity"
                           >
                             <Plus size={12} />
