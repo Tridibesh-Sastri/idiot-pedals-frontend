@@ -157,26 +157,37 @@ export function toCartItem(product: Product, quantity = 1): CartItem {
 /* Order                                                                       */
 /* -------------------------------------------------------------------------- */
 
-const ORDER_STEPS: { key: OrderStatus; title: string; description: string }[] = [
+const STANDARD_ORDER_STEPS: { key: OrderStatus; title: string; description: string }[] = [
   { key: 'pending', title: 'Order Placed', description: 'Order received and awaiting confirmation.' },
   { key: 'confirmed', title: 'Order Confirmed', description: 'Payment confirmation recorded.' },
-  { key: 'processing', title: 'Bench Assembly', description: 'Your pedal is being assembled and bench tested.' },
-  { key: 'shipped', title: 'Shipped', description: 'Handed over to the courier.' },
-  { key: 'fulfilled', title: 'Ready', description: 'Payment captured and the pedal is queued for the bench.' },
+  { key: 'processing', title: 'Bench Testing & Packing', description: 'Your pedal is being bench tested and packed.' },
+  { key: 'fulfilled', title: 'Ready for Dispatch', description: 'Your pedal is packed and ready to leave the workbench.' },
+  { key: 'shipped', title: 'Dispatched', description: 'Dispatched from our workbench. Our team shares dispatch details directly with you.' },
   { key: 'delivered', title: 'Delivered', description: 'Delivered to the recipient.' },
 ];
 
-const STATUS_ORDER: OrderStatus[] = ORDER_STEPS.map((step) => step.key);
+const PREORDER_STEPS: { key: OrderStatus; title: string; description: string }[] = [
+  { key: 'pending', title: 'Pre-Booking Placed', description: 'Pre-booking received and awaiting payment confirmation.' },
+  { key: 'confirmed', title: 'Pre-Booking Confirmed', description: 'Full payment recorded. Your spot in the next batch is reserved.' },
+  { key: 'processing', title: 'Batch Assembly', description: 'Scheduled for assembly and bench testing in the next batch.' },
+  { key: 'fulfilled', title: 'Ready for Dispatch', description: 'Your pre-booked pedal is built, tested, and ready.' },
+  { key: 'shipped', title: 'Dispatched', description: 'Dispatched from our workbench. Our team has contacted you with dispatch details.' },
+  { key: 'delivered', title: 'Delivered', description: 'Delivered to the recipient.' },
+];
 
-/** Builds a sensible tracking timeline from the server's single status field. */
-export function buildOrderTimeline(status: OrderStatus, createdAt: string): OrderTimelineStep[] {
+/** Builds a context-aware status timeline for standard vs pre-booked orders. */
+export function buildOrderTimeline(
+  status: OrderStatus,
+  createdAt: string,
+  orderType: FulfillmentType = 'standard'
+): OrderTimelineStep[] {
   if (status === 'cancelled' || status === 'returned' || status === 'refunded') {
     return [
       {
-        title: 'Order Placed',
+        title: orderType === 'preorder' ? 'Pre-Booking Placed' : 'Order Placed',
         timestamp: createdAt ? new Date(createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '',
         completed: true,
-        description: 'Order was created.',
+        description: orderType === 'preorder' ? 'Pre-booking was created.' : 'Order was created.',
       },
       {
         title: status === 'cancelled' ? 'Order Cancelled' : status === 'returned' ? 'Order Returned' : 'Order Refunded',
@@ -193,11 +204,12 @@ export function buildOrderTimeline(status: OrderStatus, createdAt: string): Orde
     ];
   }
 
-  const currentIndex = Math.max(0, STATUS_ORDER.indexOf(status));
+  const steps = orderType === 'preorder' ? PREORDER_STEPS : STANDARD_ORDER_STEPS;
+  const currentIndex = Math.max(0, steps.findIndex((step) => step.key === status));
 
-  return ORDER_STEPS.map((step, index) => ({
+  return steps.map((step, index) => ({
     title: step.title,
-      timestamp: index === 0 && createdAt ? new Date(createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '',
+    timestamp: index === 0 && createdAt ? new Date(createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '',
     completed: index <= currentIndex,
     current: index === currentIndex,
     description: step.description,
@@ -255,7 +267,7 @@ export function normalizeOrder(raw: ServerOrder | null | undefined): Order | nul
     shippingAddress,
     orderType,
     preorderEstimate: orderType === 'preorder' && rawEstimate ? rawEstimate : undefined,
-    timeline: buildOrderTimeline(status, createdAt),
+    timeline: buildOrderTimeline(status, createdAt, orderType),
   };
 }
 

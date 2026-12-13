@@ -316,10 +316,10 @@ export const OrderDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Visual Shipping Journey Timeline */}
+        {/* Order / Pre-Booking Progress Timeline */}
         <div className="bg-white border border-[#F0D3B8] rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 backdrop-blur-xl">
           <h2 className="text-xl font-editorial font-bold uppercase tracking-tight text-[#2A1A12] pb-3 border-b border-[#F0D3B8]">
-            Shipment Journey
+            {order.orderType === "preorder" ? "Pre-Booking Status" : "Order Progress"}
           </h2>
 
           <div className="space-y-8 relative pl-6 border-l-2 border-[#F0D3B8] my-4 ml-3">

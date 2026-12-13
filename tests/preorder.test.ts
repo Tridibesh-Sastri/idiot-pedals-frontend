@@ -236,3 +236,25 @@ test('backward compat: sanitizeStoredCartItem defaults legacy items without fulf
   assert.equal(storedPreorderOverCap.fulfillmentType, 'preorder');
   assert.equal(storedPreorderOverCap.quantity, 5);
 });
+
+test('normalizeOrder builds distinct context-aware timelines for preorder vs standard', () => {
+  const preorder = normalizeOrder({
+    _id: 'ord_pre',
+    orderNumber: 'ORD-PRE-1',
+    orderType: 'preorder',
+    orderStatus: 'confirmed',
+    preorder: { estimate: '2–3 weeks' },
+  })!;
+  const standard = normalizeOrder({
+    _id: 'ord_std',
+    orderNumber: 'ORD-STD-1',
+    orderStatus: 'confirmed',
+  })!;
+
+  assert.equal(preorder.timeline[0].title, 'Pre-Booking Placed');
+  assert.equal(preorder.timeline[1].title, 'Pre-Booking Confirmed');
+  assert.match(preorder.timeline[1].description, /next batch is reserved/i);
+  assert.equal(standard.timeline[0].title, 'Order Placed');
+  assert.equal(standard.timeline[1].title, 'Order Confirmed');
+  assert.notEqual(preorder.timeline[1].title, standard.timeline[1].title);
+});
