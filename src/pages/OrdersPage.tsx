@@ -197,6 +197,11 @@ export const OrdersPage: React.FC = () => {
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-base font-extrabold font-mono-tech text-[#2A1A12]">{order.id}</span>
                       <StatusBadge status={order.status} />
+                      {order.orderType === 'preorder' && (
+                        <span className="px-3 py-1 rounded-full border text-[10px] font-mono-tech font-bold uppercase tracking-wider bg-amber-50 border-amber-500/30 text-amber-700">
+                          Pre-booked
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[#8A6A54] font-mono-tech mt-1">
                       Placed on{' '}
@@ -231,14 +236,27 @@ export const OrdersPage: React.FC = () => {
                         <span className="text-[#8A6A54] font-mono-tech">(Qty: {item.quantity})</span>
                       </div>
                     ))}
-                    {order.trackingNumber && (
-                      <div className="text-xs text-[#8A6A54] flex items-center gap-1.5 pt-1 font-mono-tech">
-                        <Truck size={14} className="text-[#FF5E1E]" />
-                        <span>
-                          {order.courierName} • Tracking:{' '}
-                          <span className="text-[#2A1A12] font-bold">{order.trackingNumber}</span>
-                        </span>
+                    {order.orderType === 'preorder' ? (
+                      <div className="space-y-1 pt-1 text-xs font-mono-tech">
+                        {order.preorderEstimate && (
+                          <div className="text-amber-700 font-semibold">
+                            Estimated dispatch: {order.preorderEstimate}
+                          </div>
+                        )}
+                        <div className="text-[#8A6A54]">
+                          We will contact you with dispatch details when your pre-booked item is ready.
+                        </div>
                       </div>
+                    ) : (
+                      order.trackingNumber && (
+                        <div className="text-xs text-[#8A6A54] flex items-center gap-1.5 pt-1 font-mono-tech">
+                          <Truck size={14} className="text-[#FF5E1E]" />
+                          <span>
+                            {order.courierName} • Tracking:{' '}
+                            <span className="text-[#2A1A12] font-bold">{order.trackingNumber}</span>
+                          </span>
+                        </div>
+                      )
                     )}
                   </div>
 
@@ -246,7 +264,7 @@ export const OrdersPage: React.FC = () => {
                     to={`/orders/${order.id}`}
                     className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#FFF1E6] hover:bg-[#FFE8D3] border border-[#F0D3B8] text-xs font-mono-tech font-bold uppercase rounded-full text-[#2A1A12] hover:border-[#FF5E1E] transition-all"
                   >
-                    <span>View Tracking</span>
+                    <span>{order.orderType === 'preorder' ? 'View Order' : 'View Tracking'}</span>
                     <ArrowRight size={14} />
                   </Link>
                 </div>

@@ -262,8 +262,15 @@ export const OrderDetailPage: React.FC = () => {
         <div className="bg-white border border-[#F0D3B8] rounded-3xl p-6 sm:p-8 shadow-xl space-y-4 backdrop-blur-xl">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#F0D3B8]">
             <div>
-              <div className="text-xs font-mono-tech text-[#FF5E1E] font-bold uppercase tracking-wider">
-                {STATUS_HEADLINE[order.status] ?? "Order Status"}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-xs font-mono-tech text-[#FF5E1E] font-bold uppercase tracking-wider">
+                  {STATUS_HEADLINE[order.status] ?? "Order Status"}
+                </span>
+                {order.orderType === "preorder" && (
+                  <span className="px-3 py-0.5 rounded-full border text-[10px] font-mono-tech font-bold uppercase tracking-wider bg-amber-50 border-amber-500/30 text-amber-700">
+                    Pre-booked
+                  </span>
+                )}
               </div>
               <h1 className="text-3xl font-extrabold font-mono-tech text-[#2A1A12] mt-1">
                 {order.id}
@@ -280,17 +287,32 @@ export const OrderDetailPage: React.FC = () => {
             </div>
 
             <div className="sm:text-right space-y-1 font-mono-tech">
-              <div className="text-xs text-[#8A6A54] uppercase">
-                Estimated Arrival
-              </div>
-              <div className="text-sm font-bold text-emerald-600">
-                {"Awaiting dispatch"}
-              </div>
+              {order.orderType === "preorder" ? (
+                <>
+                  <div className="text-xs text-[#8A6A54] uppercase">
+                    Pre-booking Dispatch
+                  </div>
+                  <div className="text-sm font-bold text-amber-700">
+                    Estimated dispatch: {order.preorderEstimate || "next batch"}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-xs text-[#8A6A54] uppercase">
+                    Estimated Arrival
+                  </div>
+                  <div className="text-sm font-bold text-emerald-600">
+                    {"Awaiting dispatch"}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
           <div className="text-xs text-[#8A6A54] font-mono-tech leading-relaxed">
-            We share dispatch and tracking details with you directly once your order ships.
+            {order.orderType === "preorder"
+              ? "We will contact you with dispatch details when your pre-booked item is ready."
+              : "We share dispatch and tracking details with you directly once your order ships."}
           </div>
         </div>
 
