@@ -123,8 +123,9 @@ export function describeApiError(error: unknown): string {
      * backend wording so no other conflict message is relabelled.
      */
     if (
-      error.status === 409 &&
-      /illegal order status transition/i.test(error.message)
+      error.code === 'ORDER_NOT_PAYABLE' ||
+      (error.status === 409 &&
+        /illegal order status transition/i.test(error.message))
     ) {
       return "This order is no longer available for payment. If you were charged, contact us and we'll sort it out immediately.";
     }
