@@ -6,7 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { orderService } from '../services/orderService';
 import { paymentService } from '../services/paymentService';
-import { getActiveProducts } from '../services/productService';
+import { getShopProducts } from '../services/productService';
+import { canSubmitCheckout, PREORDER_POLICY_TEXT, reconcileCartItems } from '../lib/preorder';
 import { ApiError, describeApiError } from '../lib/api';
 import { sanitizeString } from '../lib/security';
 import { optimizeImageKitUrl } from '../lib/media';
@@ -93,6 +94,13 @@ export const CheckoutPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [touchedFields, setTouchedFields] = useState<ReadonlySet<string>>(new Set());
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [preorderConsent, setPreorderConsent] = useState(false);
+
+  const hasPreorderItems = items.some((item) => item.fulfillmentType === 'preorder');
+  const preorderEstimate =
+    items.find((item) => item.fulfillmentType === 'preorder' && item.preorderEstimate)
+      ?.preorderEstimate || 'next batch';
+  const canSubmit = canSubmitCheckout(hasPreorderItems, preorderConsent, isProcessing);
 
   const touchField = (field: string) =>
     setTouchedFields((prev) => (prev.has(field) ? prev : new Set(prev).add(field)));
@@ -204,40 +212,22 @@ export const CheckoutPage: React.FC = () => {
 
     setCheckingCart(true);
     try {
-      const products = await getActiveProducts(100);
-      const byId = new Map(products.map((product) => [product.id, product]));
+      const products = await getShopProducts(100);
+      const { removedNotices, updatedItems, priceChanges, quantityAdjustments } =
+        reconcileCartItems(items, products);
 
-      const removed: string[] = [];
-      const changed: string[] = [];
-
-      for (const item of items) {
-        const product = byId.get(item.id);
-
-        if (!product || product.availableStock <= 0) {
-          removed.push(item.name);
-          removeItem(item.id);
-          continue;
-        }
-
-        if (product.price !== item.price) {
-          changed.push(`${product.name}: ₹${item.price.toLocaleString('en-IN')} → ₹${product.price.toLocaleString('en-IN')}`);
-          replaceItem({
-            ...item,
-            name: product.name,
-            subtitle: product.sku || product.slug,
-            price: product.price,
-            image: product.images[0] ?? item.image,
-            availableStock: product.availableStock,
-          });
-        }
-
-        if (item.quantity > product.availableStock) {
-          updateQuantity(item.id, Math.min(item.quantity, product.availableStock));
-        }
+      for (const removed of removedNotices) {
+        removeItem(removed.id);
+      }
+      for (const updated of updatedItems) {
+        replaceItem(updated);
+      }
+      for (const adj of quantityAdjustments) {
+        updateQuantity(adj.id, adj.quantity);
       }
 
-      setCartWarning(removed);
-      setPriceNotice(changed);
+      setCartWarning(removedNotices.map((notice) => notice.message));
+      setPriceNotice(priceChanges);
     } catch {
       // If the catalogue is unreachable, do not block checkout — the server
       // recalculates everything and will reject unavailable products anyway.
@@ -381,6 +371,7 @@ export const CheckoutPage: React.FC = () => {
         items: orderItems,
         paymentMethod: 'razorpay',
         shippingAddress,
+        ...(hasPreorderItems ? { acknowledgePreorder: true } : {}),
       });
 
       createdOrderId = order.id;
@@ -528,10 +519,11 @@ export const CheckoutPage: React.FC = () => {
         {cartWarning.length > 0 && (
           <div className="mb-6 p-4 bg-amber-50 border border-amber-500/40 rounded-2xl text-xs font-mono-tech text-[#2A1A12] flex items-start gap-2.5">
             <AlertTriangle size={15} className="text-amber-600 mt-0.5 shrink-0" />
-            <span>
-              These items were removed because they are no longer available:{' '}
-              <span className="font-bold">{cartWarning.join(', ')}</span>.
-            </span>
+            <div className="space-y-1">
+              {cartWarning.map((notice, idx) => (
+                <div key={idx}>{notice}</div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -906,15 +898,32 @@ export const CheckoutPage: React.FC = () => {
                   </p>
                 </div>
 
+                {hasPreorderItems && (
+                  <label className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-500/30 rounded-2xl text-xs font-mono-tech text-amber-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={preorderConsent}
+                      onChange={(e) => setPreorderConsent(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-[#FF5E1E] shrink-0 cursor-pointer"
+                    />
+                    <span className="leading-relaxed">
+                      {`I understand this is a pre-booking, paid in full now, with estimated dispatch ${preorderEstimate}. `}
+                      {PREORDER_POLICY_TEXT}
+                    </span>
+                  </label>
+                )}
+
                 <button
                   type="submit"
-                  disabled={isProcessing}
-                  className="w-full py-4 bg-gradient-to-r from-[#FF7A00] to-[#FF4500] hover:from-[#FF8A00] hover:to-[#FF5500] text-white text-xs font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-2 shadow-xl shadow-[#FF5E1E]/30 glow-neon-orange transition-all disabled:opacity-50 cursor-pointer"
+                  disabled={!canSubmit}
+                  className="w-full py-4 bg-gradient-to-r from-[#FF7A00] to-[#FF4500] hover:from-[#FF8A00] hover:to-[#FF5500] text-white text-xs font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-2 shadow-xl shadow-[#FF5E1E]/30 glow-neon-orange transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <span>
                     {isProcessing
                       ? 'Connecting to Workbench...'
-                      : `Pay ₹${total.toLocaleString('en-IN')} via Razorpay`}
+                      : hasPreorderItems
+                        ? `Pre-book and pay ₹${total.toLocaleString('en-IN')}`
+                        : `Pay ₹${total.toLocaleString('en-IN')} via Razorpay`}
                   </span>
                   <ArrowRight size={14} />
                 </button>
@@ -922,7 +931,11 @@ export const CheckoutPage: React.FC = () => {
                 <div className="p-4 bg-[#FFF1E6] rounded-2xl border border-[#F0D3B8] text-[11px] text-[#8A6A54] space-y-1 font-mono-tech">
                   <div className="flex items-center gap-2 text-[#2A1A12] font-medium">
                     <Truck size={14} className="text-[#FF5E1E]" />
-                    <span>Estimated Arrival: 2 - 4 Business Days</span>
+                    <span>
+                      {hasPreorderItems
+                        ? `Estimated dispatch: ${preorderEstimate}`
+                        : 'Estimated Arrival: 2 - 4 Business Days'}
+                    </span>
                   </div>
                     <p className="font-light">
                       Dispatched directly from our Burdwan workbench.

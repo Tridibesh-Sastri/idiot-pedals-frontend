@@ -1,4 +1,4 @@
-import type { CartItem, FulfillmentType } from '../types';
+import type { CartItem, FulfillmentType, Product } from '../types';
 
 /**
  * Shared pre-booking policy copy and pure helpers.
@@ -21,4 +21,121 @@ export function canAddToCart(existingItems: readonly CartItem[], incoming: Pick<
   if (existingItems.length === 0) return true;
   const incomingType = getItemFulfillmentType(incoming);
   return existingItems.every((entry) => getItemFulfillmentType(entry) === incomingType);
+}
+
+export interface ReconcileNotice {
+  id: string;
+  name: string;
+  message: string;
+}
+
+export interface ReconcileResult {
+  removedNotices: ReconcileNotice[];
+  updatedItems: CartItem[];
+  priceChanges: string[];
+  quantityAdjustments: { id: string; quantity: number }[];
+}
+
+export function reconcileCartItems(
+  items: readonly CartItem[],
+  products: readonly Product[]
+): ReconcileResult {
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const removedNotices: ReconcileNotice[] = [];
+  const updatedItems: CartItem[] = [];
+  const priceChanges: string[] = [];
+  const quantityAdjustments: { id: string; quantity: number }[] = [];
+
+  for (const item of items) {
+    const product = byId.get(item.id);
+    const isPreorderItem = getItemFulfillmentType(item) === 'preorder';
+
+    if (!product) {
+      removedNotices.push({
+        id: item.id,
+        name: item.name,
+        message: `${item.name}: No longer available.`,
+      });
+      continue;
+    }
+
+    if (isPreorderItem) {
+      if (!product.preorderAvailable) {
+        const message =
+          product.status === 'active' && product.availableStock > 0
+            ? `${item.name}: Now in stock — please add it again as a normal item.`
+            : `${item.name}: Pre-booking is no longer available.`;
+        removedNotices.push({ id: item.id, name: item.name, message });
+        continue;
+      }
+
+      if (product.price !== item.price) {
+        priceChanges.push(
+          `${product.name}: ₹${item.price.toLocaleString('en-IN')} → ₹${product.price.toLocaleString('en-IN')}`
+        );
+      }
+
+      if (product.price !== item.price || product.preorderEstimate !== item.preorderEstimate) {
+        updatedItems.push({
+          ...item,
+          name: product.name,
+          subtitle: product.sku || product.slug,
+          price: product.price,
+          image: product.images[0] ?? item.image,
+          availableStock: product.availableStock,
+          fulfillmentType: 'preorder',
+          preorderEstimate: product.preorderEstimate,
+        });
+      }
+
+      if (item.quantity > 5) {
+        quantityAdjustments.push({ id: item.id, quantity: 5 });
+      }
+      continue;
+    }
+
+    // Standard cart line
+    if (product.status !== 'active' || product.availableStock <= 0) {
+      const message = product.preorderAvailable
+        ? `${item.name}: Now pre-book only: add it again as a pre-booking`
+        : `${item.name}: No longer available.`;
+      removedNotices.push({ id: item.id, name: item.name, message });
+      continue;
+    }
+
+    if (product.price !== item.price) {
+      priceChanges.push(
+        `${product.name}: ₹${item.price.toLocaleString('en-IN')} → ₹${product.price.toLocaleString('en-IN')}`
+      );
+      updatedItems.push({
+        ...item,
+        name: product.name,
+        subtitle: product.sku || product.slug,
+        price: product.price,
+        image: product.images[0] ?? item.image,
+        availableStock: product.availableStock,
+        fulfillmentType: 'standard',
+        preorderEstimate: undefined,
+      });
+    }
+
+    if (item.quantity > product.availableStock) {
+      quantityAdjustments.push({
+        id: item.id,
+        quantity: Math.min(item.quantity, product.availableStock),
+      });
+    }
+  }
+
+  return { removedNotices, updatedItems, priceChanges, quantityAdjustments };
+}
+
+export function canSubmitCheckout(
+  hasPreorderItems: boolean,
+  preorderConsentChecked: boolean,
+  isProcessing: boolean
+): boolean {
+  if (isProcessing) return false;
+  if (hasPreorderItems && !preorderConsentChecked) return false;
+  return true;
 }

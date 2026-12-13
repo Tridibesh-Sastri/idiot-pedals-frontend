@@ -11,6 +11,7 @@ export interface CreateOrderInput {
   items: { productId: string; quantity: number }[];
   paymentMethod: PaymentMethod;
   shippingAddress: ShippingAddress;
+  acknowledgePreorder?: boolean;
 }
 
 export interface GetOrdersQuery {
@@ -92,6 +93,7 @@ class OrderService {
     const envelope = await api.post<OrderEnvelope>("/order", {
       items,
       paymentMethod: input.paymentMethod,
+      ...(input.acknowledgePreorder ? { acknowledgePreorder: true } : {}),
       customer: {
         name: shippingAddress.fullName,
         email: shippingAddress.email,

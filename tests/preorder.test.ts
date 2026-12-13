@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ApiError, describeApiError } from '../src/lib/api.ts';
 import { normalizeOrder, normalizeProduct, toCartItem } from '../src/lib/normalize.ts';
 import {
   canAddToCart,
+  canSubmitCheckout,
   PREORDER_MIXED_CART_TOAST,
   PREORDER_POLICY_TEXT,
+  reconcileCartItems,
 } from '../src/lib/preorder.ts';
 
 test('PREORDER_POLICY_TEXT matches exact required copy', () => {
@@ -104,5 +107,70 @@ test('canAddToCart prevents mixing standard and preorder items', () => {
   assert.equal(
     PREORDER_MIXED_CART_TOAST,
     'Pre-book items must be checked out separately. Remove the other items first.'
+  );
+});
+
+test('reconcileCartItems handles preorder transitions and standard-to-preorder removal', () => {
+  const preorderStillAvailable = normalizeProduct({
+    _id: 'p1',
+    name: 'Distortion ONE',
+    price: 2499,
+    status: 'out_of_stock',
+    preorderAvailable: true,
+    preorderEstimate: '3 weeks',
+  })!;
+  const preorderDisabled = normalizeProduct({
+    _id: 'p2',
+    name: 'Fuzz Two',
+    price: 2999,
+    status: 'out_of_stock',
+    preorderAvailable: false,
+  })!;
+  const preorderNowInStock = normalizeProduct({
+    _id: 'p3',
+    name: 'Overdrive Three',
+    price: 1999,
+    stock: 4,
+    status: 'active',
+    preorderAvailable: false,
+  })!;
+
+  const cart = [
+    { id: 'p1', name: 'Distortion ONE', subtitle: '', price: 2499, quantity: 6, image: '', fulfillmentType: 'preorder' as const, preorderEstimate: '2 weeks' },
+    { id: 'p2', name: 'Fuzz Two', subtitle: '', price: 2999, quantity: 1, image: '', fulfillmentType: 'preorder' as const },
+    { id: 'p3', name: 'Overdrive Three', subtitle: '', price: 1999, quantity: 1, image: '', fulfillmentType: 'preorder' as const },
+    { id: 'p1', name: 'Distortion ONE', subtitle: '', price: 2499, quantity: 1, image: '', fulfillmentType: 'standard' as const },
+  ];
+
+  const res = reconcileCartItems(cart, [preorderStillAvailable, preorderDisabled, preorderNowInStock]);
+
+  assert.equal(res.removedNotices.length, 3);
+  assert.match(res.removedNotices[0].message, /Pre-booking is no longer available/);
+  assert.match(res.removedNotices[1].message, /Now in stock — please add it again as a normal item/);
+  assert.match(res.removedNotices[2].message, /Now pre-book only: add it again as a pre-booking/);
+  assert.deepEqual(res.quantityAdjustments, [{ id: 'p1', quantity: 5 }]);
+  assert.equal(res.updatedItems.length, 1);
+  assert.equal(res.updatedItems[0].preorderEstimate, '3 weeks');
+});
+
+test('canSubmitCheckout enforces preorder consent checkbox', () => {
+  assert.equal(canSubmitCheckout(true, false, false), false);
+  assert.equal(canSubmitCheckout(true, true, false), true);
+  assert.equal(canSubmitCheckout(true, true, true), false);
+  assert.equal(canSubmitCheckout(false, false, false), true);
+});
+
+test('describeApiError maps preorder error codes to clear messages', () => {
+  assert.equal(
+    describeApiError(new ApiError('conflict', 'Preorder ack required', 409, [], 'PREORDER_ACK_REQUIRED')),
+    'Please confirm the pre-booking acknowledgement checkbox before paying.'
+  );
+  assert.equal(
+    describeApiError(new ApiError('conflict', 'Mixed cart', 409, [], 'MIXED_CART_NOT_ALLOWED')),
+    'Pre-book items must be checked out separately. Remove the other items first.'
+  );
+  assert.equal(
+    describeApiError(new ApiError('validation', 'Prepayment required', 400, [], 'PREORDER_REQUIRES_PREPAYMENT')),
+    'Pre-bookings require online payment via Razorpay.'
   );
 });

@@ -79,13 +79,21 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
   readonly fieldErrors: ApiFieldError[];
+  readonly code?: string;
 
-  constructor(kind: ApiErrorKind, message: string, status: number | null = null, fieldErrors: ApiFieldError[] = []) {
+  constructor(
+    kind: ApiErrorKind,
+    message: string,
+    status: number | null = null,
+    fieldErrors: ApiFieldError[] = [],
+    code?: string
+  ) {
     super(message);
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.code = code;
   }
 
   get isAuthError(): boolean {
@@ -119,6 +127,16 @@ export function describeApiError(error: unknown): string {
       /illegal order status transition/i.test(error.message)
     ) {
       return "This order is no longer available for payment. If you were charged, contact us and we'll sort it out immediately.";
+    }
+
+    if (error.code === 'PREORDER_ACK_REQUIRED') {
+      return 'Please confirm the pre-booking acknowledgement checkbox before paying.';
+    }
+    if (error.code === 'MIXED_CART_NOT_ALLOWED') {
+      return 'Pre-book items must be checked out separately. Remove the other items first.';
+    }
+    if (error.code === 'PREORDER_REQUIRES_PREPAYMENT') {
+      return 'Pre-bookings require online payment via Razorpay.';
     }
 
     // Prefer the backend's specific field message over a generic envelope
@@ -186,6 +204,7 @@ export interface RequestOptions {
 interface ServerEnvelope {
   success?: boolean;
   message?: string;
+  code?: string;
   errors?: unknown;
 }
 
@@ -400,6 +419,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) {
     const kind = kindForStatus(response.status);
     const fieldErrors = parseFieldErrors(json?.errors);
+    const code = typeof json?.code === 'string' ? json.code.trim() : undefined;
     const serverMessage = typeof json?.message === 'string' ? json.message.trim() : '';
     const message = serverMessage || fallbackMessageFor(kind, response.status);
 
@@ -409,7 +429,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       forceSessionExpired();
     }
 
-    throw new ApiError(kind, message, response.status, fieldErrors);
+    throw new ApiError(kind, message, response.status, fieldErrors, code);
   }
 
   if (json) return json as T;
