@@ -299,10 +299,10 @@ export const OrderDetailPage: React.FC = () => {
               ) : (
                 <>
                   <div className="text-xs text-[#8A6A54] uppercase">
-                    Estimated Arrival
+                    Workbench Status
                   </div>
                   <div className="text-sm font-bold text-emerald-600">
-                    {"Awaiting dispatch"}
+                    Hand-Built &amp; Bench-Tested
                   </div>
                 </>
               )}
@@ -312,7 +312,7 @@ export const OrderDetailPage: React.FC = () => {
           <div className="text-xs text-[#8A6A54] font-mono-tech leading-relaxed">
             {order.orderType === "preorder"
               ? "We will contact you with dispatch details when your pre-booked item is ready."
-              : "We share dispatch and tracking details with you directly once your order ships."}
+              : "Our builder has received your order and will hand-assemble, test, and dispatch your pedal directly from our workbench."}
           </div>
         </div>
 
@@ -346,13 +346,13 @@ export const OrderDetailPage: React.FC = () => {
                 {order.preorderEstimate
                   ? ` (estimated dispatch: ${order.preorderEstimate})`
                   : ""}
-                . We will contact you directly with dispatch details when your pre-booked item is
-                ready.
+                . Our builder will craft your pedal and contact you directly once it is dispatched.
               </span>
             ) : (
               <span>
-                Your order is confirmed and paid. Our team is preparing your pedal at the workbench
-                and will contact you with dispatch details once it ships.
+                Your order is confirmed and paid. Our builder has received your order details and
+                is hand-assembling and bench-testing your pedal before dispatching it directly from
+                our workbench.
               </span>
             )}
           </div>

@@ -125,7 +125,7 @@ export const OrdersPage: React.FC = () => {
           <Package size={32} className="text-[#FF5E1E] mx-auto" />
           <h2 className="text-2xl font-editorial font-bold text-[#2A1A12]">Sign In To View Orders</h2>
           <p className="text-xs text-[#8A6A54] font-mono-tech">
-            Your order history and live tracking are tied to your workbench account.
+            Your order history and workbench updates are tied to your account.
           </p>
           <Link
             to="/login"
@@ -154,7 +154,7 @@ export const OrdersPage: React.FC = () => {
               Your Pedal Orders
             </h1>
             <p className="text-xs text-[#8A6A54] font-mono-tech">
-              Track live shipment progress, bench calibration certificates, and delivery updates.
+              View your workbench orders, hand-build status, and pre-booking details.
             </p>
           </div>
           <Link
@@ -264,7 +264,7 @@ export const OrdersPage: React.FC = () => {
                     to={`/orders/${order.id}`}
                     className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#FFF1E6] hover:bg-[#FFE8D3] border border-[#F0D3B8] text-xs font-mono-tech font-bold uppercase rounded-full text-[#2A1A12] hover:border-[#FF5E1E] transition-all"
                   >
-                    <span>{order.orderType === 'preorder' ? 'View Order' : 'View Tracking'}</span>
+                    <span>View Order</span>
                     <ArrowRight size={14} />
                   </Link>
                 </div>
