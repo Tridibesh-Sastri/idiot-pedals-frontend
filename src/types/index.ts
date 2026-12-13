@@ -65,6 +65,7 @@ export interface ServerUser {
 /* -------------------------------------------------------------------------- */
 
 export type ProductStatus = 'active' | 'inactive' | 'out_of_stock';
+export type FulfillmentType = 'standard' | 'preorder';
 
 export interface Product {
   id: string;
@@ -84,6 +85,8 @@ export interface Product {
   reservedStock: number;
   availableStock: number;
   status: ProductStatus;
+  preorderAvailable?: boolean;
+  preorderEstimate?: string;
   images: string[];
   model3D?: { url?: string; poster?: string };
   audio: { name: string; url: string }[];
@@ -106,6 +109,8 @@ export interface ServerProduct {
   stock?: number;
   reservedStock?: number;
   status?: ProductStatus;
+  preorderAvailable?: boolean;
+  preorderEstimate?: string | null;
   images?: string[];
   model3D?: { url?: string; poster?: string };
   audio?: { name?: string; url?: string }[];
@@ -137,6 +142,8 @@ export interface CartItem {
   slug?: string;
   currency?: string;
   availableStock?: number;
+  fulfillmentType?: FulfillmentType;
+  preorderEstimate?: string;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -196,6 +203,8 @@ export interface Order {
   courierName?: string;
   trackingNumber?: string;
   estimatedDelivery?: string;
+  orderType?: FulfillmentType;
+  preorderEstimate?: string;
   timeline: OrderTimelineStep[];
 }
 
@@ -206,6 +215,8 @@ export interface ServerOrder {
   orderNumber?: string;
   userId?: string;
   createdAt?: string;
+  orderType?: FulfillmentType;
+  preorder?: { estimate?: string };
   items?: {
     productId?: string;
     name?: string;

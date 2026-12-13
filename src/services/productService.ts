@@ -5,7 +5,7 @@ import type { Pagination, Product } from '../types';
 export interface ProductQuery {
   page?: number;
   limit?: number;
-  status?: 'active' | 'inactive' | 'out_of_stock';
+  status?: 'active' | 'inactive' | 'out_of_stock' | 'active,out_of_stock';
   search?: string;
   sort?: 'createdAt' | '-createdAt' | 'name' | '-name' | 'price' | '-price';
 }
@@ -44,6 +44,12 @@ export async function getProducts(query: ProductQuery = {}): Promise<{
 /** Convenience: the shop listing (active products only). */
 export async function getActiveProducts(limit = 50): Promise<Product[]> {
   const { products } = await getProducts({ status: 'active', limit, sort: '-createdAt' });
+  return products;
+}
+
+/** Shop listing & cart reconciliation (both active and out_of_stock products). */
+export async function getShopProducts(limit = 50): Promise<Product[]> {
+  const { products } = await getProducts({ status: 'active,out_of_stock', limit, sort: '-createdAt' });
   return products;
 }
 

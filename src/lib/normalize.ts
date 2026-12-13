@@ -9,6 +9,7 @@
 
 import type {
   CartItem,
+  FulfillmentType,
   Order,
   OrderStatus,
   OrderTimelineStep,
@@ -97,6 +98,8 @@ export function normalizeProduct(raw: ServerProduct | null | undefined): Product
   const stock = asNumber(raw.stock, 0);
   const reservedStock = asNumber(raw.reservedStock, 0);
   const status = raw.status === 'inactive' || raw.status === 'out_of_stock' ? raw.status : 'active';
+  const preorderAvailable = Boolean(raw.preorderAvailable);
+  const rawEstimate = asString(raw.preorderEstimate).trim();
 
   return {
     id,
@@ -112,6 +115,8 @@ export function normalizeProduct(raw: ServerProduct | null | undefined): Product
     reservedStock,
     availableStock: Math.max(0, stock - reservedStock),
     status,
+    preorderAvailable,
+    preorderEstimate: preorderAvailable && rawEstimate ? rawEstimate : undefined,
     images: asArray<unknown>(raw.images).filter((image): image is string => typeof image === 'string'),
     model3D: raw.model3D && typeof raw.model3D === 'object' ? raw.model3D : undefined,
     audio: asArray<{ name?: unknown; url?: unknown }>(raw.audio)
@@ -132,6 +137,7 @@ export function normalizeProducts(raw: unknown): Product[] {
 }
 
 export function toCartItem(product: Product, quantity = 1): CartItem {
+  const fulfillmentType: FulfillmentType = product.preorderAvailable ? 'preorder' : 'standard';
   return {
     id: product.id,
     name: product.name,
@@ -142,6 +148,8 @@ export function toCartItem(product: Product, quantity = 1): CartItem {
     slug: product.slug,
     currency: product.currency,
     availableStock: product.availableStock,
+    fulfillmentType,
+    preorderEstimate: fulfillmentType === 'preorder' ? product.preorderEstimate : undefined,
   };
 }
 
@@ -226,6 +234,9 @@ export function normalizeOrder(raw: ServerOrder | null | undefined): Order | nul
     country: asString(raw.shippingAddress?.country, 'India') || 'India',
   };
 
+  const orderType: FulfillmentType = raw.orderType === 'preorder' ? 'preorder' : 'standard';
+  const rawEstimate = asString(raw.preorder?.estimate).trim();
+
   return {
     id,
     serverId: asString(raw._id) || undefined,
@@ -242,6 +253,8 @@ export function normalizeOrder(raw: ServerOrder | null | undefined): Order | nul
     paymentStatus: raw.payment?.status ?? 'pending',
     paymentId: asString(raw.payment?.razorpayPaymentId) || undefined,
     shippingAddress,
+    orderType,
+    preorderEstimate: orderType === 'preorder' && rawEstimate ? rawEstimate : undefined,
     timeline: buildOrderTimeline(status, createdAt),
   };
 }
