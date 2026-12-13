@@ -155,15 +155,17 @@ export const ProductDetailPage: React.FC = () => {
 
   const handleAddToCart = () => {
     if (!product || outOfStock) return;
-    addItem(toCartItem(product, quantity), quantity);
-    showToast(`Added ${quantity} × ${product.name} to your cart.`);
+    if (addItem(toCartItem(product, quantity), quantity)) {
+      showToast(`Added ${quantity} × ${product.name} to your cart.`);
+    }
   };
 
   const handleBuyNow = () => {
     if (!product || outOfStock) return;
     // Buy Now sets the line to the chosen quantity instead of adding to it.
-    replaceItem(toCartItem(product, quantity));
-    navigate('/checkout');
+    if (replaceItem(toCartItem(product, quantity))) {
+      navigate('/checkout');
+    }
   };
 
   const handleCheckPincode = async (e: React.FormEvent) => {

@@ -8,13 +8,15 @@ import React, {
 import { CartItem } from "../types";
 import { STORAGE_KEYS } from "../services/apiConfig";
 import { secureStorage } from "../lib/security";
+import { canAddToCart, PREORDER_MIXED_CART_TOAST } from "../lib/preorder";
+import { useToast } from "./ToastContext";
 
 interface CartContextType {
   items: CartItem[];
-  addItem: (item: CartItem, quantity?: number) => void;
+  addItem: (item: CartItem, quantity?: number) => boolean;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
-  replaceItem: (item: CartItem) => void;
+  replaceItem: (item: CartItem) => boolean;
   clearCart: () => void;
   subtotal: number;
   shippingFee: number;
@@ -61,12 +63,20 @@ const sanitizeStoredItem = (value: unknown): CartItem | null => {
     availableStock: Number.isFinite(Number(record.availableStock))
       ? Number(record.availableStock)
       : undefined,
+    fulfillmentType: record.fulfillmentType === "preorder" ? "preorder" : "standard",
+    preorderEstimate:
+      record.fulfillmentType === "preorder" &&
+      typeof record.preorderEstimate === "string" &&
+      record.preorderEstimate.trim()
+        ? record.preorderEstimate.trim()
+        : undefined,
   };
 };
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const { showToast } = useToast();
   const [items, setItems] = useState<CartItem[]>(() => {
     const raw = secureStorage.get<unknown>(STORAGE_KEYS.CART, []);
     if (!Array.isArray(raw)) return [];
@@ -82,35 +92,47 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
     secureStorage.set(STORAGE_KEYS.CART, items);
   }, [items]);
 
-  const addItem = useCallback((item: CartItem, quantity = 1) => {
-    if (!item || typeof item.id !== "string" || !item.id) return;
-
-    const safeQty = clampQuantity(quantity);
-
-    setItems((prev) => {
-      const exists = prev.find((entry) => entry.id === item.id);
-      if (exists) {
-        return prev.map((entry) =>
-          entry.id === item.id
-            ? {
-                ...entry,
-                // refresh display data from the latest product fetch
-                name: item.name,
-                subtitle: item.subtitle,
-                price: item.price,
-                image: item.image,
-                availableStock: item.availableStock,
-                quantity: Math.min(MAX_QUANTITY, entry.quantity + safeQty),
-              }
-            : entry,
-        );
+  const addItem = useCallback(
+    (item: CartItem, quantity = 1): boolean => {
+      if (!item || typeof item.id !== "string" || !item.id) return false;
+      if (!canAddToCart(items, item)) {
+        showToast(PREORDER_MIXED_CART_TOAST, "error");
+        return false;
       }
 
-      return [...prev, { ...item, quantity: safeQty }];
-    });
+      const maxQty = item.fulfillmentType === "preorder" ? 5 : MAX_QUANTITY;
+      const safeQty = Math.min(maxQty, clampQuantity(quantity));
 
-    setIsCartOpen(true);
-  }, []);
+      setItems((prev) => {
+        if (!canAddToCart(prev, item)) return prev;
+        const exists = prev.find((entry) => entry.id === item.id);
+        if (exists) {
+          return prev.map((entry) =>
+            entry.id === item.id
+              ? {
+                  ...entry,
+                  // refresh display data from the latest product fetch
+                  name: item.name,
+                  subtitle: item.subtitle,
+                  price: item.price,
+                  image: item.image,
+                  availableStock: item.availableStock,
+                  fulfillmentType: item.fulfillmentType,
+                  preorderEstimate: item.preorderEstimate,
+                  quantity: Math.min(maxQty, entry.quantity + safeQty),
+                }
+              : entry,
+          );
+        }
+
+        return [...prev, { ...item, quantity: safeQty }];
+      });
+
+      setIsCartOpen(true);
+      return true;
+    },
+    [items, showToast],
+  );
 
   const removeItem = useCallback((id: string) => {
     setItems((prev) => prev.filter((entry) => entry.id !== id));
@@ -138,25 +160,35 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
    * "Buy Now", which must always reflect the chosen quantity, never stack
    * onto whatever was already in the cart.
    */
-  const replaceItem = useCallback((item: CartItem) => {
-    if (!item || typeof item.id !== "string" || !item.id) return;
-
-    const safeQty = clampQuantity(item.quantity);
-
-    setItems((prev) => {
-      const exists = prev.some((entry) => entry.id === item.id);
-
-      if (exists) {
-        return prev.map((entry) =>
-          entry.id === item.id
-            ? { ...entry, ...item, quantity: safeQty }
-            : entry,
-        );
+  const replaceItem = useCallback(
+    (item: CartItem): boolean => {
+      if (!item || typeof item.id !== "string" || !item.id) return false;
+      if (!canAddToCart(items, item)) {
+        showToast(PREORDER_MIXED_CART_TOAST, "error");
+        return false;
       }
 
-      return [...prev, { ...item, quantity: safeQty }];
-    });
-  }, []);
+      const maxQty = item.fulfillmentType === "preorder" ? 5 : MAX_QUANTITY;
+      const safeQty = Math.min(maxQty, clampQuantity(item.quantity));
+
+      setItems((prev) => {
+        if (!canAddToCart(prev, item)) return prev;
+        const exists = prev.some((entry) => entry.id === item.id);
+
+        if (exists) {
+          return prev.map((entry) =>
+            entry.id === item.id
+              ? { ...entry, ...item, quantity: safeQty }
+              : entry,
+          );
+        }
+
+        return [...prev, { ...item, quantity: safeQty }];
+      });
+      return true;
+    },
+    [items, showToast],
+  );
 
   const clearCart = useCallback(() => setItems([]), []);
 

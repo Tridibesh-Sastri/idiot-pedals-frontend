@@ -142,10 +142,19 @@ export const CartDrawer: React.FC = () => {
 
                     <div className="flex-1 flex flex-col justify-between">
                       <div>
-                        <div className="flex items-start justify-between">
-                          <h4 className="font-mono-tech font-bold text-sm text-[#2A1A12] uppercase tracking-wide">
-                            {item.name}
-                          </h4>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="font-mono-tech font-bold text-sm text-[#2A1A12] uppercase tracking-wide">
+                                {item.name}
+                              </h4>
+                              {item.fulfillmentType === 'preorder' && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-500/30 text-amber-700 text-[10px] font-mono-tech uppercase font-bold">
+                                  Pre-Book
+                                </span>
+                              )}
+                            </div>
+                          </div>
                           <button
                             onClick={() => removeItem(item.id)}
                             className="text-[#8A6A54] hover:text-[#FF5E1E] text-xs transition-colors p-1 cursor-pointer"
@@ -155,6 +164,11 @@ export const CartDrawer: React.FC = () => {
                           </button>
                         </div>
                         <p className="text-xs text-[#8A6A54] line-clamp-1 mt-0.5">{item.subtitle}</p>
+                        {item.fulfillmentType === 'preorder' && item.preorderEstimate && (
+                          <p className="text-[11px] font-mono-tech text-amber-700 mt-1">
+                            Estimated dispatch: {item.preorderEstimate}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between mt-3">

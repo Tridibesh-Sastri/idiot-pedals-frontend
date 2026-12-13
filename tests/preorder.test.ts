@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeOrder, normalizeProduct, toCartItem } from '../src/lib/normalize.ts';
-import { PREORDER_POLICY_TEXT } from '../src/lib/preorder.ts';
+import {
+  canAddToCart,
+  PREORDER_MIXED_CART_TOAST,
+  PREORDER_POLICY_TEXT,
+} from '../src/lib/preorder.ts';
 
 test('PREORDER_POLICY_TEXT matches exact required copy', () => {
   assert.equal(
@@ -85,4 +89,20 @@ test('normalizeOrder maps orderType and preorder.estimate with safe standard def
   assert.ok(standard);
   assert.equal(standard.orderType, 'standard');
   assert.equal(standard.preorderEstimate, undefined);
+});
+
+test('canAddToCart prevents mixing standard and preorder items', () => {
+  const standardItem = { id: 'p1', name: 'A', subtitle: '', price: 100, quantity: 1, image: '', fulfillmentType: 'standard' as const };
+  const preorderItem = { id: 'p2', name: 'B', subtitle: '', price: 100, quantity: 1, image: '', fulfillmentType: 'preorder' as const };
+
+  assert.equal(canAddToCart([], standardItem), true);
+  assert.equal(canAddToCart([], preorderItem), true);
+  assert.equal(canAddToCart([standardItem], standardItem), true);
+  assert.equal(canAddToCart([preorderItem], preorderItem), true);
+  assert.equal(canAddToCart([standardItem], preorderItem), false);
+  assert.equal(canAddToCart([preorderItem], standardItem), false);
+  assert.equal(
+    PREORDER_MIXED_CART_TOAST,
+    'Pre-book items must be checked out separately. Remove the other items first.'
+  );
 });

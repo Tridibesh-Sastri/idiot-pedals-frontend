@@ -55,8 +55,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <CartProvider>
-          <ToastProvider>
+        <ToastProvider>
+          <CartProvider>
             <SmoothScroll>
               {/* Resets window scroll position smoothly when route changes */}
               <ScrollToTop />
@@ -114,8 +114,8 @@ export default function App() {
                 <Footer />
               </div>
             </SmoothScroll>
-          </ToastProvider>
-        </CartProvider>
+          </CartProvider>
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

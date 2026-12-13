@@ -59,8 +59,9 @@ const ProductCard: React.FC<{ product: Product; priority?: boolean }> = ({ produ
 
   const handleAdd = () => {
     if (outOfStock) return;
-    addItem(toCartItem(product, 1));
-    showToast(`${product.name} added to your cart.`);
+    if (addItem(toCartItem(product, 1))) {
+      showToast(`${product.name} added to your cart.`);
+    }
   };
 
   const handleBuyNow = () => {
