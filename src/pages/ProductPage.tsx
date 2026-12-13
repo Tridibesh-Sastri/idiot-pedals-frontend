@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { getProductById } from '../services/productService';
 import { toCartItem } from '../lib/normalize';
+import { PREORDER_POLICY_TEXT } from '../lib/preorder';
 import { isSafeUrl } from '../lib/security';
 import { optimizeImageKitUrl } from '../lib/media';
 import { ErrorState, LoadingState } from '../components/common/AsyncState';
@@ -27,6 +28,7 @@ import type { Product } from '../types';
  */
 
 const MAX_QUANTITY = 10;
+const PREORDER_MAX_QUANTITY = 5;
 
 const formatSpecValue = (value: unknown): string => {
   if (value === null || value === undefined) return '';
@@ -143,8 +145,13 @@ export const ProductDetailPage: React.FC = () => {
     [product]
   );
 
-  const outOfStock = !product || product.status !== 'active' || product.availableStock <= 0;
-  const maxQuantity = product ? Math.max(1, Math.min(MAX_QUANTITY, product.availableStock || 0)) : 1;
+  const isPreorder = Boolean(product?.preorderAvailable);
+  const outOfStock = !product || (!isPreorder && (product.status !== 'active' || product.availableStock <= 0));
+  const maxQuantity = !product
+    ? 1
+    : isPreorder
+      ? PREORDER_MAX_QUANTITY
+      : Math.max(1, Math.min(MAX_QUANTITY, product.availableStock || 0));
 
   const handleAddToCart = () => {
     if (!product || outOfStock) return;
@@ -312,7 +319,11 @@ export const ProductDetailPage: React.FC = () => {
           <div className="lg:col-span-5 space-y-8">
             <div className="space-y-3">
               <div className="flex items-center gap-2.5 flex-wrap">
-                {outOfStock ? (
+                {isPreorder ? (
+                  <span className="px-3 py-1 bg-amber-50 border border-amber-500/30 text-xs font-mono-tech uppercase tracking-widest text-amber-700 font-bold rounded-full">
+                    Pre-Book
+                  </span>
+                ) : outOfStock ? (
                   <span className="px-3 py-1 bg-red-50 border border-red-500/30 text-xs font-mono-tech uppercase tracking-widest text-red-600 font-bold rounded-full">
                     Out Of Stock
                   </span>
@@ -374,6 +385,13 @@ export const ProductDetailPage: React.FC = () => {
                 </div>
               </div>
 
+              {isPreorder && (
+                <div className="p-4 bg-amber-50 border border-amber-500/30 rounded-2xl text-xs font-mono-tech text-amber-900 leading-relaxed">
+                  {`Pre-book: pay in full now to reserve yours. Estimated dispatch: ${product.preorderEstimate || 'next batch'}. Not in stock yet; we ship when the next batch is ready. `}
+                  {PREORDER_POLICY_TEXT}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -382,7 +400,7 @@ export const ProductDetailPage: React.FC = () => {
                   className="w-full py-4 bg-[#FFF1E6] hover:bg-[#FFE8D3] text-[#2A1A12] border border-[#F0D3B8] hover:border-[#FF5E1E]/50 text-xs font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ShoppingBag size={15} className="text-[#FF5E1E]" />
-                  <span>Add to Cart</span>
+                  <span>{isPreorder ? 'Add Pre-Book to Cart' : 'Add to Cart'}</span>
                 </button>
                 <button
                   type="button"
@@ -390,7 +408,11 @@ export const ProductDetailPage: React.FC = () => {
                   disabled={outOfStock}
                   className="w-full py-4 bg-gradient-to-r from-[#FF7A00] to-[#FF4500] hover:from-[#FF8A00] hover:to-[#FF5500] text-white text-xs font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-2 transition-all shadow-xl shadow-[#FF5E1E]/30 glow-neon-orange cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <span>Buy Now — ₹{(product.price * quantity).toLocaleString('en-IN')}</span>
+                  <span>
+                    {isPreorder
+                      ? 'Pre-Book Now'
+                      : `Buy Now — ₹${(product.price * quantity).toLocaleString('en-IN')}`}
+                  </span>
                   <ArrowRight size={14} />
                 </button>
               </div>

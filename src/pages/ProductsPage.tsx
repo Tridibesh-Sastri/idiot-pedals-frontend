@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingBag, ArrowRight, Search, PackageSearch, AlertTriangle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
-import { getActiveProducts } from '../services/productService';
+import { getShopProducts } from '../services/productService';
 import { toCartItem } from '../lib/normalize';
 import { isSafeUrl } from '../lib/security';
 import { buildImageKitSrcSet, optimizeImageKitUrl } from '../lib/media';
@@ -18,6 +18,13 @@ import type { Product } from '../types';
  */
 
 const StockBadge: React.FC<{ product: Product }> = ({ product }) => {
+  if (product.preorderAvailable) {
+    return (
+      <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-500/30 text-amber-700 text-[10px] font-mono-tech uppercase font-bold">
+        Pre-Book
+      </span>
+    );
+  }
   if (product.status === 'out_of_stock' || product.availableStock <= 0) {
     return (
       <span className="px-2.5 py-1 rounded-full bg-red-50 border border-red-500/30 text-red-600 text-[10px] font-mono-tech uppercase font-bold">
@@ -44,7 +51,8 @@ const ProductCard: React.FC<{ product: Product; priority?: boolean }> = ({ produ
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const outOfStock = product.status !== 'active' || product.availableStock <= 0;
+  const isPreorder = Boolean(product.preorderAvailable);
+  const outOfStock = !isPreorder && (product.status !== 'active' || product.availableStock <= 0);
   const rawImage = product.images.find((entry) => isSafeUrl(entry));
   const image = rawImage ? optimizeImageKitUrl(rawImage, { width: 480, quality: 80 }) : undefined;
   const imageSrcSet = rawImage ? buildImageKitSrcSet(rawImage, [320, 480, 720], 80) : undefined;
@@ -120,26 +128,37 @@ const ProductCard: React.FC<{ product: Product; priority?: boolean }> = ({ produ
           <span className="text-[10px] font-mono-tech text-[#8A6A54] uppercase">{product.currency}</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        {isPreorder ? (
           <button
             type="button"
-            onClick={handleAdd}
-            disabled={outOfStock}
-            className="py-3 bg-[#FFF1E6] hover:bg-[#FFE8D3] border border-[#F0D3B8] hover:border-[#FF5E1E]/50 text-[#2A1A12] text-[11px] font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={() => navigate(`/products/${product.id}`)}
+            className="w-full py-3 bg-gradient-to-r from-[#FF7A00] to-[#FF4500] hover:from-[#FF8A00] hover:to-[#FF5500] text-white text-[11px] font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-1.5 shadow-lg shadow-[#FF5E1E]/25 transition-all cursor-pointer"
           >
-            <ShoppingBag size={13} className="text-[#FF5E1E]" />
-            <span>Add</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleBuyNow}
-            disabled={outOfStock}
-            className="py-3 bg-gradient-to-r from-[#FF7A00] to-[#FF4500] hover:from-[#FF8A00] hover:to-[#FF5500] text-white text-[11px] font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-1.5 shadow-lg shadow-[#FF5E1E]/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <span>Buy Now</span>
+            <span>Pre-Book</span>
             <ArrowRight size={13} />
           </button>
-        </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleAdd}
+              disabled={outOfStock}
+              className="py-3 bg-[#FFF1E6] hover:bg-[#FFE8D3] border border-[#F0D3B8] hover:border-[#FF5E1E]/50 text-[#2A1A12] text-[11px] font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <ShoppingBag size={13} className="text-[#FF5E1E]" />
+              <span>Add</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              disabled={outOfStock}
+              className="py-3 bg-gradient-to-r from-[#FF7A00] to-[#FF4500] hover:from-[#FF8A00] hover:to-[#FF5500] text-white text-[11px] font-mono-tech font-bold uppercase rounded-full flex items-center justify-center gap-1.5 shadow-lg shadow-[#FF5E1E]/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <span>Buy Now</span>
+              <ArrowRight size={13} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -155,7 +174,7 @@ export const ProductsPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await getActiveProducts(50);
+      const data = await getShopProducts(50);
       setProducts(data);
     } catch (err) {
       setError(err);
